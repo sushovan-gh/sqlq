@@ -124,7 +124,7 @@ Python's default `sqlite3` connection mode opens implicit `DEFERRED` transaction
 File-backed databases default to `PRAGMA journal_mode = WAL` and `PRAGMA synchronous = NORMAL` (crash-safe in WAL mode without an `fsync` per commit). This allows concurrent readers (`stats()`, `list_dead()`) without blocking writers and improves single-row enqueue throughput by ~7x over `DELETE` + `FULL` (see benchmarks below). The trade-off is periodic WAL auto-checkpointing, which shows up in p99 claim latency (~5.5 ms vs. 0.21 ms p50).
 
 ### SQLite Single-Writer Limits — When to Outgrow `sqlq`
-SQLite permits only **one active writer at a time**. For no-op jobs, adding more worker threads does not increase raw claim/complete throughput beyond ~1,500–1,900 jobs/sec because every thread contends on the same write lock. When jobs perform real I/O or CPU work (tens of milliseconds to minutes per job), the ~0.2 ms claim overhead is negligible and multiple threads/processes scale linearly up to SQLite's write ceiling.
+SQLite permits only **one active writer at a time**. For no-op jobs, adding more worker threads does not increase raw claim/complete throughput beyond ~1,500–1,900 jobs/sec because every thread contends on the same write lock. When jobs perform real I/O or CPU work (tens of milliseconds to minutes per job), the ~0.2 ms claim overhead is negligible and multiple threads/processes can work in parallel until their combined claim/complete rate approaches SQLite's write ceiling (expected behaviour; the benchmarks below only measure the no-op case).
 
 Outgrow `sqlq` in favor of PostgreSQL (`SELECT ... FOR UPDATE SKIP LOCKED`), Redis/Valkey, or RabbitMQ when you need:
 - Multiple worker hosts sharing a queue over a network (never put SQLite WAL on NFS/EFS).
